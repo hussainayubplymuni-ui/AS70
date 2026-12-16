@@ -2,7 +2,7 @@
  * COMP1001 Computer Systems - Assessment 2, Question 2 starter code
  *
  * The scalar routines are supplied as reference implementations.
- * Complete q1_vec(), q2_vec() and q3_vec() using SIMD intrinsics.
+ * q1_vec q2_vec and q3_vec do the same work using AVX
  * Each vector routine must also process any remaining elements when N is
  * not an exact multiple of the chosen vector width.
  *
@@ -32,7 +32,7 @@ static bool close_enough(float x, float y)
 
 int main(int argc, char *argv[])
 {
-    int N = 1003; // Not divisible by common SIMD widths; change to try other sizes.
+    int N = 1003;
 
     if (argc > 1) {
         char *end = NULL;
@@ -99,7 +99,6 @@ int main(int argc, char *argv[])
     return EXIT_SUCCESS;
 }
 
-/* Scalar reference routines: keep these unchanged for comparison. */
 void q1(const float *A, const float *B, float *C, int N)
 {
     for (int i = 0; i < N; i++) {
@@ -123,74 +122,60 @@ float q3(const float *A, const float *B, int N)
     return sum;
 }
 
-/* Q2A: C[i] = A[i] * 2 + B[i] using AVX.
-   8 floats are done at once with a fused multiply-add.
-   Any leftover elements are done with a normal loop. */
 void q1_vec(const float *A, const float *B, float *C, int N)
 {
-    __m256 two = _mm256_set1_ps(2.0f);   // 2.0 in all 8 slots
+    __m256 two = _mm256_set1_ps(2.0f);
     int i = 0;
 
     for (; i + 8 <= N; i += 8) {
         __m256 a = _mm256_loadu_ps(&A[i]);
         __m256 b = _mm256_loadu_ps(&B[i]);
-        __m256 c = _mm256_fmadd_ps(a, two, b);   // a * 2 + b
+        __m256 c = _mm256_fmadd_ps(a, two, b);
         _mm256_storeu_ps(&C[i], c);
     }
 
-    // leftover elements when N is not a multiple of 8
     for (; i < N; i++) {
         C[i] = A[i] * 2.0f + B[i];
     }
 }
 
-/* Q2B: C[i] = A[i] * 3 + B[i] * 2 using AVX.
-   B * 2 is worked out first, then a fused multiply-add does A * 3 + that.
-   Any leftover elements are done with a normal loop. */
 void q2_vec(const float *A, const float *B, float *C, int N)
 {
-    __m256 three = _mm256_set1_ps(3.0f);   // 3.0 in all 8 slots
-    __m256 two = _mm256_set1_ps(2.0f);     // 2.0 in all 8 slots
+    __m256 three = _mm256_set1_ps(3.0f);
+    __m256 two = _mm256_set1_ps(2.0f);
     int i = 0;
 
     for (; i + 8 <= N; i += 8) {
         __m256 a = _mm256_loadu_ps(&A[i]);
         __m256 b = _mm256_loadu_ps(&B[i]);
-        __m256 b2 = _mm256_mul_ps(b, two);         // b * 2
-        __m256 c = _mm256_fmadd_ps(a, three, b2);  // a * 3 + b * 2
+        __m256 b2 = _mm256_mul_ps(b, two);
+        __m256 c = _mm256_fmadd_ps(a, three, b2);
         _mm256_storeu_ps(&C[i], c);
     }
 
-    // leftover elements when N is not a multiple of 8
     for (; i < N; i++) {
         C[i] = A[i] * 3.0f + B[i] * 2.0f;
     }
 }
 
-/* Q2C: sum of A[i] * B[i] using AVX.
-   8 products are added into a vector sum at once with a fused multiply-add.
-   The 8 parts of the vector sum are then added together into one number,
-   and any leftover elements are added with a normal loop. */
 float q3_vec(const float *A, const float *B, int N)
 {
-    __m256 vsum = _mm256_setzero_ps();   // 8 running sums, all start at 0
+    __m256 vsum = _mm256_setzero_ps();
     int i = 0;
 
     for (; i + 8 <= N; i += 8) {
         __m256 a = _mm256_loadu_ps(&A[i]);
         __m256 b = _mm256_loadu_ps(&B[i]);
-        vsum = _mm256_fmadd_ps(a, b, vsum);   // vsum = a * b + vsum
+        vsum = _mm256_fmadd_ps(a, b, vsum);
     }
 
-    // add the 8 parts of vsum together
-    __m128 low = _mm256_castps256_ps128(vsum);     // first 4
-    __m128 high = _mm256_extractf128_ps(vsum, 1);  // last 4
-    __m128 s4 = _mm_add_ps(low, high);             // 4 sums
-    __m128 s2 = _mm_add_ps(s4, _mm_movehl_ps(s4, s4));      // 2 sums
-    __m128 s1 = _mm_add_ss(s2, _mm_shuffle_ps(s2, s2, 1));  // 1 sum
+    __m128 low = _mm256_castps256_ps128(vsum);
+    __m128 high = _mm256_extractf128_ps(vsum, 1);
+    __m128 s4 = _mm_add_ps(low, high);
+    __m128 s2 = _mm_add_ps(s4, _mm_movehl_ps(s4, s4));
+    __m128 s1 = _mm_add_ss(s2, _mm_shuffle_ps(s2, s2, 1));
     float sum = _mm_cvtss_f32(s1);
 
-    // leftover elements when N is not a multiple of 8
     for (; i < N; i++) {
         sum = sum + A[i] * B[i];
     }
