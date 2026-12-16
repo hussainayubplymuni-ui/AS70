@@ -22,3 +22,17 @@ static void MMM(const float *A, const float *B, float *C, int N)
         }
     }
 }
+/* checks    the input  is  a      positive number */
+static int parse_positive_int(const char *text, int *value)
+{
+    char *end;
+    long result;
+    errno = 0;
+    result = strtol(text, &end, 10);
+    if (errno != 0 || end == text || *end != '\0' ||
+        result <= 0 || result > INT_MAX) {
+        return 0;
+    }
+    *value = (int)result;
+    return 1;
+}
