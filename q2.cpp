@@ -167,12 +167,32 @@ void q2_vec(const float *A, const float *B, float *C, int N)
     }
 }
 
-/* TODO Q2C: Accumulate products in SIMD registers, reduce, then process the tail. */
+/* Q2C: sum of A[i] * B[i] using AVX.
+   8 products are added into a vector sum at once with a fused multiply-add.
+   The 8 parts of the vector sum are then added together into one number,
+   and any leftover elements are added with a normal loop. */
 float q3_vec(const float *A, const float *B, int N)
 {
-    float sum = 0.0f;
-    for (int i = 0; i < N; i++) {
-        sum = sum + A[i] * B[i]; // Temporary scalar implementation.
+    __m256 vsum = _mm256_setzero_ps();   // 8 running sums, all start at 0
+    int i = 0;
+
+    for (; i + 8 <= N; i += 8) {
+        __m256 a = _mm256_loadu_ps(&A[i]);
+        __m256 b = _mm256_loadu_ps(&B[i]);
+        vsum = _mm256_fmadd_ps(a, b, vsum);   // vsum = a * b + vsum
+    }
+
+    // add the 8 parts of vsum together
+    __m128 low = _mm256_castps256_ps128(vsum);     // first 4
+    __m128 high = _mm256_extractf128_ps(vsum, 1);  // last 4
+    __m128 s4 = _mm_add_ps(low, high);             // 4 sums
+    __m128 s2 = _mm_add_ps(s4, _mm_movehl_ps(s4, s4));      // 2 sums
+    __m128 s1 = _mm_add_ss(s2, _mm_shuffle_ps(s2, s2, 1));  // 1 sum
+    float sum = _mm_cvtss_f32(s1);
+
+    // leftover elements when N is not a multiple of 8
+    for (; i < N; i++) {
+        sum = sum + A[i] * B[i];
     }
     return sum;
 }
