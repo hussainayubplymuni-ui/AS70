@@ -144,11 +144,26 @@ void q1_vec(const float *A, const float *B, float *C, int N)
     }
 }
 
-/* TODO Q2B: Replace the scalar loop with SIMD operations and a scalar tail. */
+/* Q2B: C[i] = A[i] * 3 + B[i] * 2 using AVX.
+   B * 2 is worked out first, then a fused multiply-add does A * 3 + that.
+   Any leftover elements are done with a normal loop. */
 void q2_vec(const float *A, const float *B, float *C, int N)
 {
-    for (int i = 0; i < N; i++) {
-        C[i] = A[i] * 3.0f + B[i] * 2.0f; // Temporary scalar implementation.
+    __m256 three = _mm256_set1_ps(3.0f);   // 3.0 in all 8 slots
+    __m256 two = _mm256_set1_ps(2.0f);     // 2.0 in all 8 slots
+    int i = 0;
+
+    for (; i + 8 <= N; i += 8) {
+        __m256 a = _mm256_loadu_ps(&A[i]);
+        __m256 b = _mm256_loadu_ps(&B[i]);
+        __m256 b2 = _mm256_mul_ps(b, two);         // b * 2
+        __m256 c = _mm256_fmadd_ps(a, three, b2);  // a * 3 + b * 2
+        _mm256_storeu_ps(&C[i], c);
+    }
+
+    // leftover elements when N is not a multiple of 8
+    for (; i < N; i++) {
+        C[i] = A[i] * 3.0f + B[i] * 2.0f;
     }
 }
 
