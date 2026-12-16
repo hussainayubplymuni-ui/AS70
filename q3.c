@@ -36,3 +36,18 @@ static int parse_positive_int(const char *text, int *value)
     *value = (int)result;
     return 1;
 }
+int main(int argc, char *argv[])
+{
+    int N;
+    int Num_Threads;
+    if (argc != 3) {
+        fprintf(stderr, "Usage: %s N Num_Threads\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+    if (!parse_positive_int(argv[1], &N) ||
+        !parse_positive_int(argv[2], &Num_Threads)) {
+        fprintf(stderr, "N and Num_Threads must be positive integers.\n");
+        return EXIT_FAILURE;
+    }
+    omp_set_num_threads(Num_Threads);
+    
