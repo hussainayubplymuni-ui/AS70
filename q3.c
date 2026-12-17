@@ -50,4 +50,20 @@ int main(int argc, char *argv[])
         return EXIT_FAILURE;
     }
     omp_set_num_threads(Num_Threads);
-    
+    size_t elements = (size_t)N * (size_t)N;
+    float *A = (float *)malloc(elements * sizeof(float));
+    float *B = (float *)malloc(elements * sizeof(float));
+    float *C = (float *)malloc(elements * sizeof(float));
+    if (A == NULL || B == NULL || C == NULL) {
+        fprintf(stderr, "Could not allocate matrix memory.\n");
+        free(A);
+        free(B);
+        free(C);
+        return EXIT_FAILURE;
+    }
+    /* fill the   matrices  Before the   timing */
+    for (size_t i = 0; i < elements; i++) {
+        A[i] = 1.0f;
+        B[i] = 1.0f;
+        C[i] = 0.0f;
+    }
