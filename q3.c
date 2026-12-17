@@ -67,3 +67,22 @@ int main(int argc, char *argv[])
         B[i] = 1.0f;
         C[i] = 0.0f;
     }
+     /* keep   running MMM  until 3 seconds have    passed */
+    int repetitions = 0;
+    double total_seconds = 0.0;
+    while (total_seconds < MIN_TOTAL_SECONDS) {
+        double start = omp_get_wtime();
+        MMM(A, B, C, N);
+        double end = omp_get_wtime();
+        total_seconds += end - start;
+        repetitions++;
+    }
+    double average_seconds = total_seconds / repetitions;
+    double flops_per_second = (2.0 * (double)N * N * N) / average_seconds;
+    printf("N=%d Threads=%d Repetitions=%d Average time=%.6f s FLOP/s=%.6e\n",
+           N, Num_Threads, repetitions, average_seconds, flops_per_second);
+    free(A);
+    free(B);
+    free(C);
+    return EXIT_SUCCESS;
+}
